@@ -29,3 +29,8 @@
   (:inner-typedef-val 0))
 
 (cffi:defctype inner-typedef inner-typedef-enum)
+
+(cffi:defcenum anon-enum-1
+  (+current-state+ 0))
+
+(cffi:defcvar ("current_state" current-state) anon-enum-1)
