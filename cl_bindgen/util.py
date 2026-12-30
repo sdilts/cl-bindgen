@@ -174,7 +174,9 @@ def _build_parser():
     parser.add_argument('--version',action='version',
                         version='CL-BINDGEN 1.7.0',
                         help="Print the version information")
-    subparsers = parser.add_subparsers()
+    parser.add_argument('--libclang', metavar='FILE',
+                        help='Load this libclang shared library (must match the Python bindings)')
+    subparsers = parser.add_subparsers(required=True)
 
     batch_parser = subparsers.add_parser('batch', aliases=['b'],
                                          help="Process files using specification files",
@@ -219,8 +221,8 @@ def _build_parser():
     return parser
 
 def _guess_clang_version():
-    matcher = re.compile('libclang-([0-9]+).*.so')
-    found = matcher.search(clang.conf.get_filename())
+    filename = os.path.basename(clang.conf.get_filename())
+    found = re.match(r'libclang-([0-9]+)(?:\.[0-9]+)*\.so(?:\.|$)', filename)
     if found:
         return found.group(1)
     else:
@@ -264,6 +266,14 @@ def dispatch_from_arguments(arguments, options):
 
     args = parser.parse_args(arguments)
 
+    if args.libclang:
+        if clang.Config.loaded:
+            parser.error('--libclang must be specified before loading libclang')
+        clang.Config.set_library_file(args.libclang)
+
     add_clang_dir(args)
 
-    return args.func(args, options)
+    try:
+        return args.func(args, options)
+    except clang.LibclangError as err:
+        parser.error(f'{err}\nUse --libclang FILE to select a library matching the Python bindings.')

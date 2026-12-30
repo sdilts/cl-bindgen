@@ -38,9 +38,10 @@ else:
     logging.warn("the version of libclang being used doesn't",
                  "provide a way to detect anonymous records.")
     def _is_anonymous_record_decl(cursor):
-        # This won't work on some versions of libclang (particularlly libclang 17),
-        # as this spelling isn't empty, and is instead something like "(anonymous at ...)"
-        return cursor.spelling == ''
+        # Clang 19 can give a nameless field its generated type spelling.
+        # A named field of an anonymous type still has its own spelling.
+        return not cursor.spelling or (cursor.is_anonymous() and
+                                       cursor.spelling == cursor.type.spelling)
 
 class ParserException(Exception):
 
@@ -129,6 +130,13 @@ def _mangle_string(thing, manglers):
             thing = mangler.mangle(thing)
     return thing
 
+def _declaration_name(cursor):
+    # An untagged typedef's name may only be available on its type.
+    # For truly anonymous types the type spelling contains a source location.
+    if not cursor.spelling and not cursor.is_anonymous():
+        return cursor.type.spelling
+    return cursor.spelling
+
 def _determine_elaborated_type(type_obj):
     named_type = type_obj.get_named_type()
     named_type_kind = named_type.kind
@@ -155,7 +163,7 @@ def _emit_enum_type(decl: clang.Cursor, options: ProcessOptions, location: clang
     if name is not None:
         mangled_name = name
     else:
-        mangled_name = _mangle_string(decl.spelling, options.type_manglers)
+        mangled_name = _mangle_string(_declaration_name(decl), options.type_manglers)
     # Because the default underlying enum type is dependent on the
     # system and the enum's value, we can't use the underlying type
     # and must use the enum as declared unless the underlying type
@@ -211,7 +219,7 @@ def _cursor_typedef_str(type_obj, options):
 def _cursor_lisp_type_str(type_obj, options, location=None, field=False):
     def process_record_type():
         type_decl = type_obj.get_declaration()
-        mangled_name = _mangle_string(type_decl.spelling, options.type_manglers)
+        mangled_name = _mangle_string(_declaration_name(type_decl), options.type_manglers)
         if type_decl.kind == CursorKind.UNION_DECL:
             return "(:union " + mangled_name + ")"
         elif type_decl.kind == CursorKind.STRUCT_DECL:
@@ -392,7 +400,7 @@ def _process_record(name, actual_type, cursor, output, options, found_records: s
     text_stream.close()
 
 def _process_struct_decl(cursor, data: _ParseData, output, options):
-    name = cursor.spelling
+    name = _declaration_name(cursor)
     if name:
         mangled_name = _mangle_string(name, options.type_manglers)
         _process_record(mangled_name, _ElaboratedType.STRUCT, cursor, output,
@@ -401,7 +409,7 @@ def _process_struct_decl(cursor, data: _ParseData, output, options):
         data.skipped_records[cursor.hash] = (_ElaboratedType.STRUCT, cursor)
 
 def _process_union_decl(cursor, data: _ParseData, output, options):
-    name = cursor.spelling
+    name = _declaration_name(cursor)
     if name:
         mangled_name = _mangle_string(name, options.type_manglers)
         _process_record(mangled_name, _ElaboratedType.UNION, cursor, output,
@@ -438,19 +446,15 @@ def _process_enum_as_constants(cursor, output, options):
     output.write("\n")
 
 def _process_enum_decl(cursor, data, output, options):
-    name = cursor.spelling
-    if name:
-        if cursor.is_anonymous():
-            # Although we could just emit a constant here,
-            # CFFI might need to do something to the definition
-            # because it's an enum. To be safe, emit that too. It won't
-            # affect the API at all.
-            name = f'anon-enum-{_process_enum_decl.anon_count}'
-            _process_enum_decl.anon_count = _process_enum_decl.anon_count + 1
-            _process_realized_enum(name, cursor, output, options, as_constants=True)
-        else:
-            name = _mangle_string(name, options.type_manglers)
-            _process_realized_enum(name, cursor, output, options, as_constants=False)
+    if cursor.is_anonymous():
+        # Emit the enum type as well as its constants so CFFI can use it.
+        name = f'anon-enum-{_process_enum_decl.anon_count}'
+        _process_enum_decl.anon_count += 1
+        data.skipped_names[cursor.hash] = name
+        _process_realized_enum(name, cursor, output, options, as_constants=True)
+    elif name := _declaration_name(cursor):
+        name = _mangle_string(name, options.type_manglers)
+        _process_realized_enum(name, cursor, output, options, as_constants=False)
     else:
         data.skipped_enums[cursor.hash] = cursor
 _process_enum_decl.anon_count = 0
@@ -514,6 +518,8 @@ def _expand_skipped_type(name, s_type, data, output, options):
     """
     base_decl = s_type.get_declaration()
     base_decl_hash = base_decl.hash
+    if base_decl_hash in data.skipped_names:
+        return data.skipped_names[base_decl_hash]
     base_type_name = None
     # Ensure that the type we are typdefing wasn't skipped:
     if base_decl_hash in data.skipped_enums:
@@ -525,7 +531,7 @@ def _expand_skipped_type(name, s_type, data, output, options):
         if decl_type:
             del data.skipped_records[base_decl_hash]
             base_type_str = name.replace('_', '-') + "-record"
-            _process_record(base_type_str, decl_type[0], base_decl, output, options)
+            _process_record(base_type_str, decl_type[0], base_decl, output, options, data.found_records)
             if decl_type[0] == _ElaboratedType.UNION:
                 base_type_name = f"(:union {base_type_str})"
             else:

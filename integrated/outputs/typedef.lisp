@@ -12,3 +12,16 @@
 
 (cffi:defcfun ("function_with_thing" function-with-thing) :int
   (fn (:pointer function-thing)))
+
+(cffi:defcstruct widget-type
+  (id :int))
+
+(cffi:defctype widget-type (:struct widget-type))
+
+(cffi:defctype widget-alias (:struct widget-type))
+
+(cffi:defcunion value-type
+  (count :int)
+  (real :float))
+
+(cffi:defctype value-type (:union value-type))

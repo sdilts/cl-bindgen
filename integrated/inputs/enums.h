@@ -26,3 +26,5 @@ typedef enum { TYPEDEF_ENUM_VAL } typedef_enum;
 typedef enum inner_typedef_enum {
 	INNER_TYPEDEF_VAL
 } inner_typedef;
+
+enum { CURRENT_STATE } current_state;

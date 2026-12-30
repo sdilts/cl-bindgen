@@ -15,15 +15,11 @@ Features:
   lisp symbols.
 
 ## Installation
-cl-bindgen requires `libclang` and its Python bindings, which is not
-installed with the other Python dependencies. The bindings are
-available on pypi, but the installed version needs to match the version
-of clang that is on your system. cl-bindgen is compatible with Clang
-version 20.1 and higher, but will work with some problems on clang 19.1.
-
-It is recommended libclang the correct python bindings first before
-installing cl-bindgen. Use your distribution's package manager to
-install it.
+Install `libclang` and its matching Python bindings first, preferably
+from your distribution's package manager. These are separate from
+cl-bindgen's pip dependencies. Clang 20.1 or newer is recommended.
+Clang 19.1 has limitations such as incomplete detection of anonymous
+records.
 
 Once `libclang` is installed, you can then install `cl-bindgen` from
 source:
@@ -40,6 +36,24 @@ the distro installed files are visible by passing in
 
 ``` bash
 pipx install --system-site-packages .
+```
+
+### Selecting a libclang version
+
+If Python cannot find `libclang`, check which bindings it imports with
+`python -c "import clang.cindex as c; print(c.__file__)"`. Install
+bindings matching the available library in the same Python environment.
+For example, on Debian Trixie use `python3-clang-19` and `clang-19`.
+The compiler executable provides the location of the built-in headers.
+Parsing still requires the shared library.
+
+If the library has a different filename or is outside the loader's
+search path, pass `--libclang FILE` before either subcommand. For
+example, on x86-64 Debian Trixie with the matching bindings:
+
+``` bash
+cl-bindgen --libclang /usr/lib/x86_64-linux-gnu/libclang-19.so.1 f test.h
+cl-bindgen --libclang /usr/lib/x86_64-linux-gnu/libclang-19.so.1 b my_library.yaml
 ```
 
 ## Processing individual files
