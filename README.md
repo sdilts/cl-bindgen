@@ -18,8 +18,8 @@ Features:
 Install `libclang` and its matching Python bindings first, preferably
 from your distribution's package manager. These are separate from
 cl-bindgen's pip dependencies. Clang 20.1 or newer is recommended.
-Older releases such as Clang 11 can also generate bindings, but some
-features such as anonymous record detection depend on the version.
+Clang 19.1 has limitations such as incomplete detection of anonymous
+records.
 
 Once `libclang` is installed, you can then install `cl-bindgen` from
 source:
@@ -40,20 +40,20 @@ pipx install --system-site-packages .
 
 ### Selecting a libclang version
 
-If Python looks for a missing library such as `libclang-17.so`, check
-which bindings it imports with `python -c "import clang.cindex as c; print(c.__file__)"`.
-Install bindings matching the available library in the same Python
-environment. For example, on Debian Bullseye use `python3-clang-11`
-and `clang-11`. The compiler executable provides the location of the
-built-in headers. Parsing still requires the shared library.
+If Python cannot find `libclang`, check which bindings it imports with
+`python -c "import clang.cindex as c; print(c.__file__)"`. Install
+bindings matching the available library in the same Python environment.
+For example, on Debian Trixie use `python3-clang-19` and `clang-19`.
+The compiler executable provides the location of the built-in headers.
+Parsing still requires the shared library.
 
-If the matching library has a different filename or is outside the
-loader's search path, pass `--libclang FILE` before either subcommand.
-For example, on x86-64 Debian with Clang 11 bindings:
+If the library has a different filename or is outside the loader's
+search path, pass `--libclang FILE` before either subcommand. For
+example, on x86-64 Debian Trixie with the matching bindings:
 
 ``` bash
-cl-bindgen --libclang /usr/lib/x86_64-linux-gnu/libclang-11.so.1 f test.h
-cl-bindgen --libclang /usr/lib/x86_64-linux-gnu/libclang-11.so.1 b my_library.yaml
+cl-bindgen --libclang /usr/lib/x86_64-linux-gnu/libclang-19.so.1 f test.h
+cl-bindgen --libclang /usr/lib/x86_64-linux-gnu/libclang-19.so.1 b my_library.yaml
 ```
 
 ## Processing individual files

@@ -38,9 +38,10 @@ else:
     logging.warn("the version of libclang being used doesn't",
                  "provide a way to detect anonymous records.")
     def _is_anonymous_record_decl(cursor):
-        # This won't work on some versions of libclang (particularlly libclang 17),
-        # as this spelling isn't empty, and is instead something like "(anonymous at ...)"
-        return cursor.spelling == ''
+        # Clang 19 can give a nameless field its generated type spelling.
+        # A named field of an anonymous type still has its own spelling.
+        return not cursor.spelling or (cursor.is_anonymous() and
+                                       cursor.spelling == cursor.type.spelling)
 
 class ParserException(Exception):
 
@@ -130,7 +131,7 @@ def _mangle_string(thing, manglers):
     return thing
 
 def _declaration_name(cursor):
-    # Clang 11 exposes the name of an untagged typedef on the type only.
+    # An untagged typedef's name may only be available on its type.
     # For truly anonymous types the type spelling contains a source location.
     if not cursor.spelling and not cursor.is_anonymous():
         return cursor.type.spelling

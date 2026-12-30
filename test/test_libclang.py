@@ -14,7 +14,7 @@ class LibclangTest(unittest.TestCase):
             set_library.assert_not_called()
 
     def test_select_library_before_finding_headers(self):
-        library = '/opt/libclang-17/lib/libclang-11.so.1'
+        library = '/opt/libclang-21/lib/libclang-19.so.1'
         for command, handler in [('f', '_arg_process_files'), ('b', '_arg_batch_files')]:
             with self.subTest(command=command), \
                     patch.object(util.clang.Config, 'loaded', False), \
@@ -24,14 +24,14 @@ class LibclangTest(unittest.TestCase):
                 util.dispatch_from_arguments(['--libclang', library, command, 'input'],
                                              util.build_default_options())
                 self.assertEqual(util.clang.conf.get_filename(), library)
-                which.assert_called_once_with('clang-11')
+                which.assert_called_once_with('clang-19')
                 run.assert_called_once()
 
     def test_library_error_explains_how_to_select_a_matching_library(self):
-        error = util.clang.LibclangError('libclang-17.so not found')
+        error = util.clang.LibclangError('libclang-19.so not found')
         with patch.object(util, 'add_clang_dir'), \
                 patch.object(util.processfile, 'process_files', side_effect=error), \
                 redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit):
             util.dispatch_from_arguments(['f', 'input.h'], util.build_default_options())
-        self.assertIn('libclang-17.so not found', stderr.getvalue())
+        self.assertIn('libclang-19.so not found', stderr.getvalue())
         self.assertIn('--libclang', stderr.getvalue())
